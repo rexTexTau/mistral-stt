@@ -87,7 +87,7 @@ Notes:
 - `scripts/transcribe.mjs` — canonical Node.js client.
 - `scripts/transcribe.sh` — POSIX wrapper.
 - `scripts/transcribe.bat` — Windows wrapper.
-- `samples/` — sample provenance and reproduction commands (audio downloaded locally, not committed).
+- `samples/` — local-only sample audio download location (not committed).
 
 ## Recipe
 
@@ -101,7 +101,29 @@ Defaults: empty language (auto-detect), `voxtral-mini-transcribe-3`, `cluster`.
 
 ## Sample
 
-See [`samples/README.md`](./samples/README.md) for a real CC0 multi-speaker interview sample (source link + local download command). The audio file is not committed; download it locally when you want to test transcription/diarization.
+Real multi-speaker interview sample (not committed; download locally for testing):
+
+- File: `samples/yarmonics-447627-interview.lq.mp3`
+- Source: https://freesound.org/people/Yarmonics/sounds/447627/
+- Author: Yarmonics (Freesound)
+- Title: "What do you think of Gt Yarmouth interview of international students.m4a"
+- License: CC0 1.0 (Public Domain Dedication) — no attribution required
+- License URL: http://creativecommons.org/publicdomain/zero/1.0/
+
+Download:
+
+```powershell
+New-Item -ItemType Directory -Force samples | Out-Null
+curl.exe -L "https://cdn.freesound.org/previews/447/447627_9109395-lq.mp3" -o "samples/yarmonics-447627-interview.lq.mp3"
+```
+
+Example runs:
+
+```bash
+node ./scripts/transcribe.mjs --file ./samples/yarmonics-447627-interview.lq.mp3 --diarize no
+node ./scripts/transcribe.mjs --file ./samples/yarmonics-447627-interview.lq.mp3 --diarize raw
+node ./scripts/transcribe.mjs --file ./samples/yarmonics-447627-interview.lq.mp3 --diarize cluster
+```
 
 ## Updating
 
