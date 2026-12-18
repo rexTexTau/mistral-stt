@@ -11,7 +11,10 @@ const API_KEY = env.MISTRAL_API_KEY;
 const DEFAULTS = {
   model: "voxtral-mini-latest",
   endpoint: "https://api.mistral.ai/v1/audio/transcriptions",
+  diarize: "cluster",
+  noiseThreshold: 0.02,
 };
+const DIARIZE_MODES = new Set(["no", "raw", "cluster"]);
 const CLI_FLAGS = new Map([
   ["--help", "help"],
   ["-h", "help"],
@@ -26,6 +29,7 @@ const CLI_VALUES = new Map([
   ["-m", "model"],
   ["--diarize", "diarize"],
   ["-d", "diarize"],
+  ["--noise-threshold", "noiseThreshold"],
 ]);
 
 // --- CLI ---
@@ -33,10 +37,18 @@ const CLI_VALUES = new Map([
 function usage() {
   return [
     "Usage:",
-    `  MISTRAL_API_KEY=xxx ${argv[1]} audio.ogg [language] [model] [diarize]`,
-    `  MISTRAL_API_KEY=xxx ${argv[1]} --file audio.ogg [--lang ru] [--model ${DEFAULTS.model}] [--diarize true]`,
+    `  MISTRAL_API_KEY=xxx ${argv[1]} <audio-file> [language] [model] [diarize]`,
+    `  MISTRAL_API_KEY=xxx ${argv[1]} --file <audio-file> [--lang ru] [--model ${DEFAULTS.model}] [--diarize ${DEFAULTS.diarize}] [--noise-threshold ${DEFAULTS.noiseThreshold}]`,
     "",
-    "Outputs only transcription text on stdout.",
+    "Options:",
+    "  --file, -f             Audio file path",
+    "  --lang, -l             Language code (optional; omit for auto-detect)",
+    "  --model, -m            Mistral model (default: voxtral-mini-latest)",
+    "  --diarize, -d          no | raw | cluster (default: cluster)",
+    "  --noise-threshold      Cluster-mode noise threshold, 0 <= n < 1 (default: 0.02)",
+    "  --help, -h             Show help",
+    "",
+    "Outputs transcript to stdout. Diagnostics/errors go to stderr.",
   ].join("\n");
 }
 
@@ -45,10 +57,12 @@ function parseArgs(args) {
     file: "",
     language: "",
     model: DEFAULTS.model,
-    diarize: false,
+    diarize: DEFAULTS.diarize,
+    noiseThreshold: DEFAULTS.noiseThreshold,
     help: false,
   };
   const positional = [];
+
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
     if (CLI_FLAGS.has(arg)) {
@@ -58,36 +72,49 @@ function parseArgs(args) {
     if (CLI_VALUES.has(arg)) {
       const key = CLI_VALUES.get(arg);
       const value = args[index + 1];
-      if (!value || value.startsWith("--"))
+      if (!value || value.startsWith("-")) {
         throw new Error(`Missing value for ${arg}`);
+      }
       options[key] = value;
       index += 1;
       continue;
     }
-    if (arg.startsWith("--")) throw new Error(`Unknown option: ${arg}`);
+    if (arg.startsWith("-")) throw new Error(`Unknown option: ${arg}`);
     positional.push(arg);
   }
+
   options.file ||= positional[0] ?? "";
   options.language ||= positional[1] ?? "";
   options.model =
     options.model === DEFAULTS.model
       ? (positional[2] ?? options.model)
       : options.model;
-  const diarize =
-    options.diarize === false ? (positional[3] ?? false) : options.diarize;
-  if (![true, false, "true", "false"].includes(diarize))
-    throw new Error("diarize must be true or false");
-  options.diarize = diarize === true || diarize === "true";
+  options.diarize =
+    options.diarize === DEFAULTS.diarize
+      ? (positional[3] ?? options.diarize)
+      : options.diarize;
+
+  if (!DIARIZE_MODES.has(options.diarize)) {
+    throw new Error("diarize must be one of: no, raw, cluster");
+  }
+
+  const noiseThreshold = Number(options.noiseThreshold);
+  if (!Number.isFinite(noiseThreshold) || noiseThreshold < 0 || noiseThreshold >= 1) {
+    throw new Error("noise-threshold must be a number >= 0 and < 1");
+  }
+  options.noiseThreshold = noiseThreshold;
+
   return options;
 }
 
 async function assertReadableFile(file) {
+  let info;
   try {
-    const info = await stat(file);
-    if (!info.isFile()) throw new Error("not a file");
+    info = await stat(file);
   } catch {
     throw new Error(`Audio file not found: ${file}`);
   }
+  if (!info.isFile()) throw new Error(`Audio path is not a file: ${file}`);
 }
 
 function createAudioBlob(buffer, file) {
@@ -119,21 +146,129 @@ function formatTime(seconds) {
   return `${hours}:${minutes}:${wholeSeconds}`;
 }
 
-function formatDiarizedSegments(segments) {
+function formatRawDiarizedSegments(segments) {
   return segments
     .map((segment) => {
       const text = (segment.text ?? "").trim();
       if (!text) return "";
-      const speaker = segment.speaker_id ?? "Unknown speaker";
+      const speaker = segment.speaker_id ?? segment.speaker_index ?? "unknown";
       return `[${formatTime(segment.start)}|${speaker}] ${text}`;
     })
     .filter(Boolean)
     .join("\n");
 }
 
-async function transcribe({ file, language, model, diarize }) {
-  await assertReadableFile(file);
-  if (!API_KEY) throw new Error("MISTRAL_API_KEY is required");
+function normalizeSegments(segments) {
+  return segments
+    .map((segment) => {
+      const text = (segment.text ?? "").trim();
+      if (!text) return null;
+
+      let rawId =
+        segment.speaker_id !== undefined
+          ? segment.speaker_id
+          : (segment.speaker_index ?? "0");
+      rawId = String(rawId).toLowerCase().replace("speaker_", "").trim();
+
+      return {
+        id: rawId,
+        text,
+        start: Number(segment.start),
+        end: Number(segment.end),
+      };
+    })
+    .filter(Boolean);
+}
+
+function totalVolumeBySpeaker(timeline) {
+  const speakerVolume = {};
+  for (const item of timeline) {
+    speakerVolume[item.id] = (speakerVolume[item.id] || 0) + item.text.length;
+  }
+  return speakerVolume;
+}
+
+function buildAliasMap(timeline, stableIds, unstableIds) {
+  const aliasMap = {};
+  for (const id of stableIds) aliasMap[id] = id;
+
+  for (const unstableId of unstableIds) {
+    let bestTargetId = null;
+    let minDistance = Infinity;
+    const unstableSegments = timeline.filter((item) => item.id === unstableId);
+
+    for (const unstableSeg of unstableSegments) {
+      for (const stableSeg of timeline) {
+        if (!stableIds.includes(stableSeg.id)) continue;
+
+        const distance =
+          Math.max(0, unstableSeg.start - stableSeg.end) +
+          Math.max(0, stableSeg.start - unstableSeg.end);
+
+        if (distance < minDistance) {
+          minDistance = distance;
+          bestTargetId = stableSeg.id;
+        }
+      }
+    }
+
+    aliasMap[unstableId] = bestTargetId || unstableId;
+  }
+
+  return aliasMap;
+}
+
+function renderClusteredTimeline(timeline, aliasMap) {
+  const canonicalLabels = {};
+  let speakerCounter = 0;
+  const finalLines = [];
+  let lastPrintedLabel = null;
+
+  for (const item of timeline) {
+    const rootId = aliasMap[item.id] || item.id;
+    if (!canonicalLabels[rootId]) {
+      speakerCounter += 1;
+      canonicalLabels[rootId] = `Speaker ${speakerCounter}`;
+    }
+
+    const currentLabel = canonicalLabels[rootId];
+    if (currentLabel === lastPrintedLabel && finalLines.length > 0) {
+      finalLines[finalLines.length - 1] += ` ${item.text}`;
+    } else {
+      finalLines.push(`[${formatTime(item.start)} ${currentLabel}]: ${item.text}`);
+      lastPrintedLabel = currentLabel;
+    }
+  }
+
+  return finalLines.join("\n");
+}
+
+function formatClusteredSegments(
+  segments,
+  { noiseThreshold = DEFAULTS.noiseThreshold } = {},
+) {
+  const timeline = normalizeSegments(segments);
+  if (timeline.length === 0) return "";
+
+  const speakerVolume = totalVolumeBySpeaker(timeline);
+  const totalConversationalWeight = Object.values(speakerVolume).reduce(
+    (sum, value) => sum + value,
+    0,
+  );
+  const strictNoiseThreshold = totalConversationalWeight * noiseThreshold;
+
+  const stableIds = Object.keys(speakerVolume).filter(
+    (id) => speakerVolume[id] >= strictNoiseThreshold,
+  );
+  const unstableIds = Object.keys(speakerVolume).filter(
+    (id) => speakerVolume[id] < strictNoiseThreshold,
+  );
+
+  const aliasMap = buildAliasMap(timeline, stableIds, unstableIds);
+  return renderClusteredTimeline(timeline, aliasMap);
+}
+
+async function requestTranscription({ file, language, model, diarize }) {
   const audio = await readFile(file);
   const form = new FormData();
   form.append("file", createAudioBlob(audio, file), basename(file));
@@ -141,150 +276,46 @@ async function transcribe({ file, language, model, diarize }) {
   form.append("response_format", "json");
   if (language) form.append("language", language);
 
-  if (diarize) { // 
-    // Pass diarize and the mandatory timestamp granularities
-	form.append("diarize", "true");
-    form.append("timestamp_granularities", "segment"); 
-  }
-  try {
-	const response = await fetch(DEFAULTS.endpoint, {
-	  method: "POST",
-	  headers: { Authorization: `Bearer ${env.MISTRAL_API_KEY}` },
-	  body: form,
-	});
-	if (!response.ok) {
-	  const errorText = await response.text().catch(() => "Unknown API Error");
-      throw new Error(`Mistral API error: ${response.status} - ${errorText}`);
-	}
-    const data = await response.json();
-
-    if (data.segments && data.segments.length > 0) {
-	  // Performing diarization
-      const timeline = data.segments
-        .map(s => {
-          const text = (s.text ?? "").trim();
-          if (!text) return null;
-
-          let rawId = s.speaker_id !== undefined ? s.speaker_id : (s.speaker_index ?? "0");
-          rawId = String(rawId).toLowerCase().replace("speaker_", "").trim();
-
-          return {
-            id: rawId,
-            text: text,
-            start: Number(s.start),
-            end: Number(s.end)
-          };
-        })
-        .filter(Boolean);
-
-      if (timeline.length === 0) return data.text ?? "";
-
-      // 1. Calculating text volume for every raw ID
-      const speakerVolume = {};
-      let totalConversationalWeight = 0;
-      timeline.forEach(item => {
-        speakerVolume[item.id] = (speakerVolume[item.id] || 0) + item.text.length;
-        totalConversationalWeight += item.text.length;
-      });
-
-      // Noise threshold (2%)
-      const strictNoiseThreshold = totalConversationalWeight * 0.02;
-
-      // 2. Splitting IDs to stable (base voices) and unstable (micro-fragments)
-      const stableIds = Object.keys(speakerVolume).filter(id => speakerVolume[id] >= strictNoiseThreshold);
-      const unstableIds = Object.keys(speakerVolume).filter(id => speakerVolume[id] < strictNoiseThreshold);
-
-      // 3. Local clustering
-      const aliasMap = {};
-      stableIds.forEach(id => {
-        aliasMap[id] = id;
-      });
-
-      unstableIds.forEach(unstableId => {
-        let bestTargetId = null;
-        let minDistance = Infinity;
-
-        const unstableSegments = timeline.filter(item => item.id === unstableId);
-
-        unstableSegments.forEach(unstableSeg => {
-          timeline.forEach(stableSeg => {
-            if (!stableIds.includes(stableSeg.id)) return;
-
-            const distance = Math.max(0, unstableSeg.start - stableSeg.end) + Math.max(0, stableSeg.start - unstableSeg.end);
-
-            if (distance < minDistance) {
-              minDistance = distance;
-              bestTargetId = stableSeg.id;
-            }
-          });
-        });
-
-        aliasMap[unstableId] = bestTargetId || unstableId;
-      });
-
-      // 4. Indexing stable clusters
-      const canonicalLabels = {};
-      let speakerCounter = 0;
-
-      timeline.forEach(item => {
-        const rootId = aliasMap[item.id] || item.id;
-        if (!canonicalLabels[rootId]) {
-          speakerCounter++;
-          canonicalLabels[rootId] = `Speaker ${speakerCounter}`;
-        }
-      });
-
-      // 5. Formatting output text
-      const finalLines = [];
-      let lastPrintedLabel = null;
-
-      const formatTime = (seconds) => {
-        const h = Math.floor(seconds / 3600).toString().padStart(2, '0');
-        const m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
-        const s = Math.floor(seconds % 60).toString().padStart(2, '0');
-        return `${h}:${m}:${s}`;
-      };
-
-      timeline.forEach(item => {
-        const rootId = aliasMap[item.id] || item.id;
-        const currentLabel = canonicalLabels[rootId];
-
-        if (currentLabel === lastPrintedLabel && finalLines.length > 0) {
-          finalLines[finalLines.length - 1] += ` ${item.text}`;
-        } else {
-          const timestamp = formatTime(item.start);
-          finalLines.push(`[${timestamp} ${currentLabel}]: ${item.text}`);
-          lastPrintedLabel = currentLabel;
-        }
-      });
-
-      return finalLines.join("\n");
-    }
-    
-    return data.text ?? "";
-
-
-  } catch (err) {
-	console.error("Network or script error:", err);
-	throw err;
-  }
-
-  if (diarize) {
+  if (diarize !== "no") {
     form.append("diarize", "true");
     form.append("timestamp_granularities", "segment");
   }
+
   const response = await fetch(DEFAULTS.endpoint, {
     method: "POST",
     headers: { Authorization: `Bearer ${API_KEY}` },
     body: form,
   });
+
   if (!response.ok) {
     const details = await response.text().catch(() => response.statusText);
     throw new Error(`Mistral API error: ${response.status} ${details}`.trim());
   }
-  const data = await response.json();
-  if (diarize && Array.isArray(data.segments))
-    return formatDiarizedSegments(data.segments) || data.text || "";
+
+  return response.json();
+}
+
+async function transcribe({ file, language, model, diarize, noiseThreshold }) {
+  await assertReadableFile(file);
+  if (!API_KEY) throw new Error("MISTRAL_API_KEY is required");
+
+  const diarizeEnabled = diarize !== "no";
+  const effectiveModel = diarizeEnabled ? DEFAULTS.model : model;
+
+  const data = await requestTranscription({
+    file,
+    language,
+    model: effectiveModel,
+    diarize,
+  });
+
+  if (diarizeEnabled && Array.isArray(data.segments) && data.segments.length > 0) {
+    if (diarize === "raw") {
+      return formatRawDiarizedSegments(data.segments) || data.text || "";
+    }
+    return formatClusteredSegments(data.segments, { noiseThreshold }) || data.text || "";
+  }
+
   return data.text ?? "";
 }
 
@@ -304,6 +335,7 @@ async function main() {
     return;
   }
   if (!options.file) throw new Error(usage());
+
   const text = await transcribe(options);
   stdout.write(text.endsWith("\n") ? text : `${text}\n`);
 }
@@ -317,4 +349,9 @@ if (isDirectCliEntrypoint(import.meta.url, argv[1])) {
   }
 }
 
-export { formatDiarizedSegments, parseArgs };
+export {
+  formatClusteredSegments,
+  formatRawDiarizedSegments,
+  formatTime,
+  parseArgs,
+};
