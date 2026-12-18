@@ -61,8 +61,8 @@ $env:MISTRAL_API_KEY="xxx"; node .\scripts\transcribe.mjs --file audio.ogg --dia
 ## CLI Options
 
 - `--file`, `-f` — audio file path
-- `--lang`, `--language`, `-l` — optional language code; omit for auto-detection
-- `--model`, `-m` — Mistral transcription model (default: `voxtral-mini-latest`)
+- `--lang`, `--language`, `-l` — optional language code; omit for provider auto-detection
+- `--model`, `-m` — Mistral transcription model (default: `voxtral-mini-transcribe-3`)
 - `--diarize`, `-d` — `no` | `raw` | `cluster` (default: `cluster`)
 - `--noise-threshold` — cluster-mode noise threshold, `0 <= n < 1` (default: `0.02`)
 - `--help`, `-h` — show usage
@@ -76,8 +76,8 @@ Positional invocation (used by the recipe): `transcribe.sh {file} {lang} {model}
 - `no`: diarization off. Outputs plain transcript text.
 
 Notes:
-- Diarization requires `voxtral-mini-latest`.
-- When diarization is enabled (`raw` or `cluster`), the script uses `voxtral-mini-latest`.
+- Default model is `voxtral-mini-transcribe-3` (override with `--model` when needed).
+- Use a Voxtral transcription model compatible with the selected diarization mode.
 - `--noise-threshold` applies only to `cluster` mode.
 
 ## Repository Structure
@@ -87,6 +87,7 @@ Notes:
 - `scripts/transcribe.mjs` — canonical Node.js client.
 - `scripts/transcribe.sh` — POSIX wrapper.
 - `scripts/transcribe.bat` — Windows wrapper.
+- `samples/` — sample provenance and reproduction commands (audio downloaded locally, not committed).
 
 ## Recipe
 
@@ -96,7 +97,11 @@ Notes:
 {skill_dir}/scripts/transcribe.sh {file} {lang} {model} {diarize}
 ```
 
-Defaults: empty language (auto-detect), `voxtral-mini-latest`, `cluster`.
+Defaults: empty language (auto-detect), `voxtral-mini-transcribe-3`, `cluster`.
+
+## Sample
+
+See [`samples/README.md`](./samples/README.md) for a real CC0 multi-speaker interview sample (source link + local download command). The audio file is not committed; download it locally when you want to test transcription/diarization.
 
 ## Updating
 

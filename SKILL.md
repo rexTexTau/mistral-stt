@@ -29,7 +29,7 @@ set MISTRAL_API_KEY=xxx && scripts\transcribe.bat --file audio.ogg --diarize clu
 
 - `--file`, `-f` — audio file path.
 - `--lang`, `--language`, `-l` — optional language code; omit for provider auto-detection.
-- `--model`, `-m` — Mistral transcription model; default: `voxtral-mini-latest`.
+- `--model`, `-m` — Mistral transcription model; default: `voxtral-mini-transcribe-3`.
 - `--diarize`, `-d` — `no` | `raw` | `cluster` (default: `cluster`).
 - `--noise-threshold` — cluster-mode noise threshold, `0 <= n < 1` (default: `0.02`).
 - `--help`, `-h` — usage.
@@ -49,6 +49,6 @@ set MISTRAL_API_KEY=xxx && scripts\transcribe.bat --file audio.ogg --diarize clu
 ## Notes
 
 - Default diarization is `cluster` (on by default).
-- Diarization requires `voxtral-mini-latest`; when diarization is enabled (`raw` or `cluster`), the skill uses `voxtral-mini-latest`.
+- Default model is `voxtral-mini-transcribe-3` (can be overridden with `--model`). Use a Voxtral transcription model that supports your selected diarization mode.
 - `--noise-threshold` applies only to `cluster` mode.
 - Positional invocation: `transcribe.sh {file} {lang} {model} {diarize}` where `diarize` is `no|raw|cluster`.

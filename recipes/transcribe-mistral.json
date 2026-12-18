@@ -2,8 +2,8 @@
   "description": "Transcribe an audio file through the Mistral STT skill.",
   "args": [
     "file:path",
-    "lang:string=en",
-    "model:string=voxtral-mini-latest",
+    "lang:string=",
+    "model:string=voxtral-mini-transcribe-3",
     "diarize:string=cluster"
   ],
   "template": "{skill_dir}/scripts/transcribe.sh {file} {lang} {model} {diarize}"

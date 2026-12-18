@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const API_KEY = env.MISTRAL_API_KEY;
 const DEFAULTS = {
-  model: "voxtral-mini-latest",
+  model: "voxtral-mini-transcribe-3",
   endpoint: "https://api.mistral.ai/v1/audio/transcriptions",
   diarize: "cluster",
   noiseThreshold: 0.02,
@@ -42,7 +42,7 @@ function usage() {
     "",
     "Options:",
     "  --file, -f             Audio file path",
-    "  --lang, -l             Language code (optional; omit for auto-detect)",
+    "  --lang, -l             Language code (optional; omit for provider auto-detection)",
     "  --model, -m            Mistral model (default: voxtral-mini-latest)",
     "  --diarize, -d          no | raw | cluster (default: cluster)",
     "  --noise-threshold      Cluster-mode noise threshold, 0 <= n < 1 (default: 0.02)",
@@ -72,7 +72,10 @@ function parseArgs(args) {
     if (CLI_VALUES.has(arg)) {
       const key = CLI_VALUES.get(arg);
       const value = args[index + 1];
-      if (!value || value.startsWith("-")) {
+      if (value === undefined || value.startsWith("-")) {
+        throw new Error(`Missing value for ${arg}`);
+      }
+      if (value === "" && key !== "language") {
         throw new Error(`Missing value for ${arg}`);
       }
       options[key] = value;
@@ -84,7 +87,7 @@ function parseArgs(args) {
   }
 
   options.file ||= positional[0] ?? "";
-  options.language ||= positional[1] ?? "";
+  if (!options.language) options.language = positional[1] ?? "";
   options.model =
     options.model === DEFAULTS.model
       ? (positional[2] ?? options.model)
@@ -300,7 +303,7 @@ async function transcribe({ file, language, model, diarize, noiseThreshold }) {
   if (!API_KEY) throw new Error("MISTRAL_API_KEY is required");
 
   const diarizeEnabled = diarize !== "no";
-  const effectiveModel = diarizeEnabled ? DEFAULTS.model : model;
+  const effectiveModel = model;
 
   const data = await requestTranscription({
     file,

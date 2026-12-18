@@ -15,4 +15,4 @@
 
 - Mistral returns JSON for Voxtral transcriptions; parse `text` for plain output and `segments` for diarization.
 - Diarization modes: `raw` preserves provider `speaker_id` values; `cluster` applies local speaker clustering/normalization with `noiseThreshold` (default `0.02`) and emits stable `Speaker N` labels.
-- Diarization requires `voxtral-mini-latest`.
+- Default model is `voxtral-mini-transcribe-3`; use a Voxtral transcription model compatible with the requested mode.
