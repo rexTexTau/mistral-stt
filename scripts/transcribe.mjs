@@ -43,7 +43,7 @@ function usage() {
     "Options:",
     "  --file, -f             Audio file path",
     "  --lang, -l             Language code (optional; omit for provider auto-detection)",
-    "  --model, -m            Mistral model (default: voxtral-mini-latest)",
+    "  --model, -m            Mistral model (default: voxtral-mini-transcribe-3)",
     "  --diarize, -d          no | raw | cluster (default: cluster)",
     "  --noise-threshold      Cluster-mode noise threshold, 0 <= n < 1 (default: 0.02)",
     "  --help, -h             Show help",
