@@ -2,7 +2,7 @@
   "description": "Transcribe an audio file through the Mistral STT skill.",
   "args": [
     "file:path",
-    "lang:string=ru",
+    "lang:string=en",
     "model:string=voxtral-mini-latest",
     "diarize:string=cluster"
   ],
