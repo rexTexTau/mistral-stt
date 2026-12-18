@@ -1,0 +1,7 @@
+# Local sample audio (download via samples/README.md)
+/samples/*.mp3
+/samples/*.wav
+/samples/*.ogg
+/samples/*.m4a
+/samples/*.flac
+/samples/*.webm
