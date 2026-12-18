@@ -104,9 +104,9 @@ Defaults: empty language (auto-detect), `voxtral-mini-transcribe-3`, `cluster`.
 Real multi-speaker interview sample (not committed; download locally for testing):
 
 - File: `samples/yarmonics-447627-interview.lq.mp3`
-- Source: https://freesound.org/people/Yarmonics/sounds/447627/
+- Source: [Freesound](https://freesound.org/people/Yarmonics/sounds/447627/)
 - Author: Yarmonics (Freesound)
-- Title: "What do you think of Gt Yarmouth interview of international students.m4a"
+- Description: "What do you think of Gt Yarmouth interview of international students.m4a" (multi-speaker interview).
 - License: CC0 1.0 (Public Domain Dedication) — no attribution required
 - License URL: http://creativecommons.org/publicdomain/zero/1.0/
 
@@ -114,7 +114,12 @@ Download:
 
 ```powershell
 New-Item -ItemType Directory -Force samples | Out-Null
-curl.exe -L "https://cdn.freesound.org/previews/447/447627_9109395-lq.mp3" -o "samples/yarmonics-447627-interview.lq.mp3"
+curl.exe --ssl-no-revoke -L "https://cdn.freesound.org/previews/447/447627_9109395-lq.mp3" -o "samples/yarmonics-447627-interview.lq.mp3"
+```
+
+```bash
+mkdir -p samples
+curl -L "https://cdn.freesound.org/previews/447/447627_9109395-lq.mp3" -o "samples/yarmonics-447627-interview.lq.mp3"
 ```
 
 Example runs:
