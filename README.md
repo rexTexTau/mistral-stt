@@ -86,7 +86,7 @@ Notes:
 - `recipes/` — recipe template for agent runtimes that support skill recipes.
 - `scripts/transcribe.mjs` — canonical Node.js client.
 - `scripts/transcribe.sh` — POSIX wrapper.
-- `scripts/transcribe.bat` — Windows wrapper.
+- `scripts/transcribe.bat` / `scripts/transcribe.cmd` — Windows wrappers.
 - `samples/` — local-only sample audio download location (not committed).
 
 ## Recipe

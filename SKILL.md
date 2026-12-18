@@ -5,7 +5,7 @@ description: Transcribe audio files using Mistral AI Voxtral.
 
 # Mistral STT Skill
 
-Standalone direct Node.js client for Mistral's Voxtral transcription API. The canonical client is `scripts/transcribe.mjs`. `scripts/transcribe.sh` (POSIX) and `scripts/transcribe.bat` (Windows) are thin wrapper entrypoints. There are no curl fallbacks or Python parser dependencies.
+Standalone direct Node.js client for Mistral's Voxtral transcription API. The canonical client is `scripts/transcribe.mjs`. `scripts/transcribe.sh` (POSIX) and `scripts/transcribe.bat` / `scripts/transcribe.cmd` (Windows) are thin wrapper entrypoints. There are no curl fallbacks or Python parser dependencies.
 
 ## Usage
 
