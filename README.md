@@ -37,3 +37,13 @@ To update the skill to the latest version, simply pull the latest changes:
 git -C ~/.agents/skills/mistral-stt pull
 # Or for project-local: git -C .agents/skills/mistral-stt pull
 ```
+
+## License
+
+Copyright 2026 George Volsky.
+
+Licensed under the Apache License, Version 2.0. See [`LICENSE`](./LICENSE) for the full text and [`NOTICE`](./NOTICE) for attribution information.
+
+## Disclaimer
+
+Mistral, Mistral AI, Voxtral, and any related names or marks are trademarks of their respective owners. This project is an independent, unofficial community skill and is not affiliated with, endorsed by, or sponsored by Mistral AI.
