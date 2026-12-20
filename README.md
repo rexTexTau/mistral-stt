@@ -1,3 +1,5 @@
+![Mistral STT Skill Logo](/logo/mistral-stt_192.png)
+
 # Mistral STT Skill
 
 > An independent AI agent skill for Speech-to-Text transcription and speaker diarization using Mistral's Voxtral API.
@@ -149,3 +151,7 @@ Licensed under the Apache License, Version 2.0. See [`LICENSE`](./LICENSE) for t
 ## Disclaimer
 
 Mistral, Mistral AI, Voxtral, and any related names or marks are trademarks of their respective owners. This project is an independent, unofficial community skill and is not affiliated with, endorsed by, or sponsored by Mistral AI.
+
+## P.S. 
+
+"Metallized" (embossed gradient) logo made from SVG using [Vector Alchemist](https://codepen.io/editor/rextextau/pen/01a289da-49ee-71e0-b6a8-98c6fe7a4e26).
