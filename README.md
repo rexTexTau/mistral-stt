@@ -30,6 +30,10 @@ If your agent supports direct GitHub repository installation, use its native com
 - **Claude Code**: `/plugin add rexTexTau/mistral-stt`
 - **Cursor / Cline**: copy or symlink this repo into `.cursor/skills/mistral-stt` or `.cline/skills/mistral-stt`
 
+### Option 3: Agensi
+
+Install this skill from the [Mistral STT page on Agensi](https://www.agensi.io/skills/mistral-stt) and follow the platform setup instructions. If you don't have an Agensi account yet, you can sign up via [this referral link](https://www.agensi.io/r/REXTEXTAU).
+
 ## Usage
 
 The script outputs transcript text to stdout. Diagnostics/errors go to stderr.
