@@ -158,4 +158,4 @@ Mistral, Mistral AI, Voxtral, and any related names or marks are trademarks of t
 
 ## P.S. 
 
-"Metallized" (embossed gradient) logo made from SVG using [Vector Alchemist](https://codepen.io/editor/rextextau/pen/01a289da-49ee-71e0-b6a8-98c6fe7a4e26).
+"Metallized" (embossed gradient) logo made from SVG using [Vector Alchemist](https://codepen.io/editor/rextextau/pen/01a289da-49ee-71e0-b6a8-98c6fe7a4e26?orientation=left&panel=files&show=split).
